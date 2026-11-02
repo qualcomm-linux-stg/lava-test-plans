@@ -1,0 +1,18 @@
+{% extends "devices/qcs6490-rb3gen2" %}
+
+{# the ufs flashing stage comes from the common device #}
+{% set qdl_image_dir = "flash_qcs6490-rb3gen2-vision-kit_ufs" %}
+{% set qdl_rootfs_image = "disk-ufs.img2" %}
+{% set qdl_tarball = "flash-ufs.tar.gz" %}
+
+{# ask for the vision kit, an alias of the qcs6490-rb3gen2 device type, #}
+{# which also covers the core kit                                       #}
+{% block device_type %}qcs6490-rb3gen2-vision-kit{% endblock %}
+
+{# exclusions are tracked in                                     #}
+{# https://github.com/qualcomm-linux/qcom-deb-images/issues/647 #}
+{% import "projects/qcom-deb-images/include/excluded-tests.jinja2" as excluded %}
+{# hotplug passes or fails by chance (qcom-deb-images #692) #}
+{# BT_ON_OFF passes or fails by chance (qcom-deb-images #735) #}
+{% set EXCLUDED_TESTS = excluded.EXCLUDED_TESTS + ['hotplug', 'BT_ON_OFF'] %}
+{% set EXCLUDED_TESTPLANS = excluded.EXCLUDED_TESTPLANS %}

@@ -30,6 +30,10 @@
 {% set patch = patch|default("patch0.xml") %}
 {% set qdl_debug = qdl_debug|default(true) %}
 
+{# ramdump #}
+{% set qdl_ramdump_enable = qdl_ramdump_enable|default(true) %}
+{% set qdl_ramdump_timeout = qdl_ramdump_timeout|default(1800) %}
+
 {# multistage flashing: ordered list of stages, each flashed via a qdl boot. #}
 {# "path" is appended to qdl_image_dir; an empty path uses qdl_image_dir.     #}
 {% set qdl_stages = qdl_stages|default([
@@ -37,20 +41,24 @@
 ]) %}
 
 {# timeouts #}
-{% set qdl_deploy_timeout = qdl_deploy_timeout|default(20) %}
-{% set qdl_boot_timeout = qdl_boot_timeout|default(15) %}
+{% set qdl_deploy_timeout = qdl_deploy_timeout|default(40)|int %}
+{% set qdl_boot_timeout = qdl_boot_timeout|default(15)|int %}
 
 {# Feed the qdl action timeouts into the job timeout computed by master.jinja2 #}
 {# (deploy + one boot per flashing stage) so no action can exceed the job.     #}
 {% set target_deploy_timeout = qdl_deploy_timeout %}
+{# the qdl path downloads inside 'to: qdl'; it emits no 'to: downloads' #}
+{# action unless overlays are requested, so only charge the job timeout  #}
+{# for one in that case.                                                 #}
+{% set qdl_overlay_download_timeout = qdl_overlay_download_timeout|default(20)|int %}
+{% set target_downloads_timeout = qdl_overlay_download_timeout if qdl_overlays else 0 %}
 {% set TARGET_BOOT_TIMEOUT = qdl_boot_timeout * (qdl_stages|length) %}
 
-{% block actions %}
 {% block deploy_target %}
 {% if qdl_overlays %}
 - deploy:
     timeout:
-      minutes: {{ target_downloads_timeout }}
+      minutes: {{ qdl_overlay_download_timeout }}
     to: downloads
 {# uniquify stores each artifact under its own image key, so overlays whose  #}
 {# URLs share a basename cannot overwrite each other.                        #}
@@ -95,9 +103,7 @@
     timeout:
       minutes: {{ qdl_deploy_timeout }}
     to: qdl
-{% endblock deploy_target %}
-
-{% block boot_target %}
+{# flashing over qdl is part of the deployment #}
 {% for stage in qdl_stages %}
 - boot:
     firehose_program: "{{ firehose_program }}"
@@ -106,10 +112,17 @@
     path: "{{ qdl_image_dir }}{% if stage.path %}/{{ stage.path }}{% endif %}"
     storage: "{{ stage.storage }}"
     debug: {{ qdl_debug | lower }}
+    {% if qdl_ramdump_enable %}
+    ramdump: true
+    ramdump_timeout: {{ qdl_ramdump_timeout }}
+    {% endif %}
     timeout:
       minutes: {{ qdl_boot_timeout }}
     method: qdl
 {% endfor %}
+{% endblock deploy_target %}
+
+{% block boot_target %}
 - boot:
 {% block boot_commands %}
 {% endblock boot_commands %}
@@ -122,7 +135,3 @@
 {% include "include/boot_target/boot_target.jinja2" %}
 
 {% endblock boot_target %}
-
-{{ super() }}
-
-{% endblock actions %}
