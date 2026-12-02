@@ -48,15 +48,17 @@
 {# (deploy + one boot per flashing stage) so no action can exceed the job.     #}
 {% set target_deploy_timeout = qdl_deploy_timeout %}
 {# the qdl path downloads inside 'to: qdl'; it emits no 'to: downloads' #}
-{# action, so don't charge the job timeout for one.                     #}
-{% set target_downloads_timeout = 0 %}
+{# action unless overlays are requested, so only charge the job timeout  #}
+{# for one in that case.                                                 #}
+{% set qdl_overlay_download_timeout = qdl_overlay_download_timeout|default(20)|int %}
+{% set target_downloads_timeout = qdl_overlay_download_timeout if qdl_overlays else 0 %}
 {% set TARGET_BOOT_TIMEOUT = qdl_boot_timeout * (qdl_stages|length) %}
 
 {% block deploy_target %}
 {% if qdl_overlays %}
 - deploy:
     timeout:
-      minutes: {{ target_downloads_timeout }}
+      minutes: {{ qdl_overlay_download_timeout }}
     to: downloads
 {# uniquify stores each artifact under its own image key, so overlays whose  #}
 {# URLs share a basename cannot overwrite each other.                        #}
