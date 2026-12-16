@@ -19,7 +19,6 @@
    + ([("audioclips", AUDIO_CLIPS_URL, AUDIO_CLIPS_OVERLAY_PATH|default("/home"))]
       if (AUDIO_CLIPS_URL is defined and AUDIO_CLIPS_URL) else []) %}
 {% set qdl_overlay_image_name = "overlay-" + IMAGE_FILE_NAME %}
-{% set overlay_use_download_headers = overlay_use_download_headers|default(use_download_headers) %}
 {% set DOCKER_IMAGE_POSTPROCESS = DOCKER_IMAGE_POSTPROCESS|default("ghcr.io/foundriesio/lava-lmp-sign:main") %}
 {% set DOCKER_IMAGE_POSTPROCESS_LOCAL = DOCKER_IMAGE_POSTPROCESS_LOCAL|default(true) %}
 
@@ -73,7 +72,8 @@
 {% for name, url, dst in qdl_overlays %}
       {{ name }}:
         url: '{{ url }}'
-{% if overlay_use_download_headers %}
+{# resolved here: use_download_headers is only final once master.jinja2 has run #}
+{% if overlay_use_download_headers|default(use_download_headers) %}
         headers:
           {{ AUTH_HEADER_NAME }}: {{ AUTH_HEADER_TOKEN }}
 {% endif %}
